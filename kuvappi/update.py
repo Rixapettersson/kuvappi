@@ -23,10 +23,10 @@ from pathlib import Path
 from . import __version__
 
 REPO = "Rixapettersson/kuvappi"
-VERSION_URL = f"https://raw.githubusercontent.com/{REPO}/main/photoapp/__init__.py"
+VERSION_URL = f"https://raw.githubusercontent.com/{REPO}/main/kuvappi/__init__.py"
 SOURCE_URL = f"https://codeload.github.com/{REPO}/tar.gz/refs/heads/main"
-HOME = Path.home() / ".local/opt/photo-app"  # the same place as in install.sh
-LAUNCHER = HOME / "photo-app"
+HOME = Path.home() / ".local/opt/kuvappi"  # the same place as in install.sh
+LAUNCHER = HOME / "kuvappi"
 
 
 class UpdateError(Exception):
@@ -132,14 +132,14 @@ class Updater:
                 with tarfile.open(archive) as t:
                     t.extractall(folder, filter="data")
                 source, = folder.iterdir()
-                found = read_version((source / "photoapp/__init__.py").read_text("utf-8"))
+                found = read_version((source / "kuvappi/__init__.py").read_text("utf-8"))
             except (OSError, EOFError, ValueError, tarfile.TarError) as e:
                 raise UpdateError("The download was damaged.", str(e)) from e
             if number(found) <= number(self.current):
                 raise UpdateError("The download isn't newer than this version.", found)
             # The version that is running stays on the disk until the next update.
             keep = f"{Path(__file__).resolve().parent.parent.name} {Path(sys.prefix).name}"
-            code, out = self._run(["bash", str(source / "install.sh")], {"PHOTO_APP_KEEP": keep})
+            code, out = self._run(["bash", str(source / "install.sh")], {"KUVAPPI_KEEP": keep})
             if code:
                 raise UpdateError("The new version couldn't be installed.", out.strip()[-3000:])
             return found

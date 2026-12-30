@@ -4,13 +4,13 @@ import json
 import os
 from pathlib import Path
 
-import photoapp  # noqa: F401  (sets thread limits before numpy)
+import kuvappi  # noqa: F401  (sets thread limits before numpy)
 import numpy as np
 import pytest
 
-from photoapp import color, denoise, edit, engine, export, files, rawio
-from photoapp.presets import Presets
-from photoapp.project import Project, ProjectError, find_raws
+from kuvappi import color, denoise, edit, engine, export, files, rawio
+from kuvappi.presets import Presets
+from kuvappi.project import Project, ProjectError, find_raws
 
 RAWS = sorted(Path(os.environ["RAW_DIR"]).rglob("*.ARW")) if os.environ.get("RAW_DIR") else []
 raw = pytest.mark.skipif(not RAWS, reason="RAW_DIR isn't set")

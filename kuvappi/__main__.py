@@ -1,30 +1,32 @@
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 
 
 def main() -> int:
-    from PySide6.QtCore import QEvent, QObject, QSettings, QStandardPaths, Qt
+    from PySide6.QtCore import QEvent, QObject, QSettings, QStandardPaths, Qt, QTimer
     from PySide6.QtWidgets import QApplication, QAbstractSpinBox, QLineEdit
 
-    from . import update
+    from . import oldname, update
     from .ui.style import STYLE
     from .ui.window import APP, Window
 
     if "--check" in sys.argv:  # the installer: everything above could be loaded
         return 0
     app = QApplication(sys.argv)
-    # The folders and settings keep the first name, so that looks and events from before the renaming stay.
-    app.setApplicationName("photo-app")
+    app.setApplicationName("kuvappi")
     app.setApplicationDisplayName(APP)
-    app.setDesktopFileName("photo-app")
+    app.setDesktopFileName("kuvappi")
     app.setStyle("Fusion")
     app.setStyleSheet(STYLE)
     where = QStandardPaths.StandardLocation
+    oldname.carry_over(*(Path(QStandardPaths.writableLocation(w)) for w in (
+        where.GenericDataLocation, where.GenericCacheLocation, where.GenericConfigLocation)))
     window = Window(Path(QStandardPaths.writableLocation(where.AppDataLocation)),
                     Path(QStandardPaths.writableLocation(where.CacheLocation)),
-                    QSettings("photo-app", "photo-app"),
+                    QSettings("kuvappi", "kuvappi"),
                     updater=update.Updater() if update.installed() else None)
 
     class Space(QObject):
@@ -45,6 +47,8 @@ def main() -> int:
         window.open_event(sys.argv[1])
     if window.updates:
         window.updates.begin()
+        # Later, because an update from the old program starts this one while it is still closing.
+        QTimer.singleShot(20000, lambda: threading.Thread(target=oldname.remove_old_program, daemon=True).start())
     return app.exec()
 
 
