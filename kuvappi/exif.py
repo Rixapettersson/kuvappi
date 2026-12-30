@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import struct
+from datetime import datetime
 
 _SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8}
 _IFD0 = {0x010F, 0x0110, 0x0132, 0x013B, 0x8298}
@@ -62,6 +63,17 @@ def read(path) -> tuple[dict, dict]:
     except (OSError, ValueError, struct.error):
         pass
     return zero, exif
+
+
+def taken(path) -> float | None:
+    """When the photo was taken by the camera's clock, in seconds, or None."""
+    _, tags = read(path)
+    try:
+        t = datetime.strptime(tags[0x9003][2][:19].decode("ascii"), "%Y:%m:%d %H:%M:%S")
+        part = tags[0x9291][2].split(b"\0")[0].decode("ascii").strip() if 0x9291 in tags else ""
+        return (t - datetime(1970, 1, 1)).total_seconds() + (float("0." + part) if part.isdigit() else 0)
+    except (KeyError, ValueError):
+        return None
 
 
 def _pack_ifd(tags, start):
