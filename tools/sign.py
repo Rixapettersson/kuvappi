@@ -9,6 +9,7 @@ public and safe to share.
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -37,8 +38,10 @@ def public(key: Path) -> str:
 
 
 def signature(key: Path, message: bytes) -> str:
+    # Without this it asks for the passphrase in a window, which not every desktop has, instead of in the terminal.
+    env = {**os.environ, "SSH_ASKPASS_REQUIRE": "never"}
     p = subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(key), "-n", release.NAMESPACE],
-                       input=message, stdout=subprocess.PIPE, check=True)
+                       input=message, stdout=subprocess.PIPE, check=True, env=env)
     return "".join(line for line in p.stdout.decode().splitlines() if not line.startswith("-----"))
 
 
