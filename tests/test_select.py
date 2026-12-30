@@ -5,10 +5,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 
 from kuvappi import edit as E
 from kuvappi.project import Project
+from kuvappi.ui import dialogs
 from kuvappi.ui.gallery import Tile
 from kuvappi.ui.style import STYLE
 from kuvappi.ui.window import Window
@@ -104,3 +105,12 @@ def test_opening_an_unticked_photo_selects_only_it(window):
     click_box(w, 5)
     w.show_editor()
     assert w.selected() == [w.project.files[5]]
+
+
+def test_names_are_shown_as_they_are():
+    QApplication.instance() or QApplication([])
+    m = QMessageBox(QMessageBox.Icon.Warning, "", "<b>a</b>")
+    m.setInformativeText("<b>b</b>")
+    dialogs.only_plain(m)
+    assert [l.textFormat() for l in m.findChildren(QLabel) if l.text().startswith("<b>")] == [Qt.TextFormat.PlainText] * 2
+    assert dialogs.plain("<img src='x'>") == "<p style='white-space:pre'>&lt;img src=&#x27;x&#x27;&gt;</p>"

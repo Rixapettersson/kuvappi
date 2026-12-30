@@ -1,6 +1,6 @@
 # Kuvappi
 
-Version 0.7.0
+Version 0.8.0
 
 Opens a folder or memory card of RAW photos, edits them without changing the originals, and exports finished JPEGs.
 
@@ -28,7 +28,7 @@ If the app stops opening after a big system update, install it again from the ne
 
 ## Update
 
-When a newer version is on GitHub, an **Update** button appears on the start page and in the toolbar. Click it, keep working while the new version installs, and click **Restart** when you're ready. Your edits are saved and the same event opens again. If an update fails or is interrupted, the version you have stays as it was.
+When a newer version is on GitHub, signed by Kuvappi's owner, an **Update** button appears on the start page and in the toolbar. Click it, keep working while the new version installs, and click **Restart** when you're ready. Your edits are saved and the same event opens again. If an update fails or is interrupted, the version you have stays as it was.
 
 No account is needed.
 
@@ -83,8 +83,22 @@ Matching photos to each other, copying from the card, lens corrections, a Window
 
 Versions before 0.6 were called photo-app. `install.sh` and `oldname.py` move what they left behind, and `photoapp/__init__.py` is there only so that installed 0.5 versions find their update. Leave it as it is.
 
-`kuvappi/engine.py` develops, `denoise.py` removes noise, `rawio.py` reads files, `project.py` stores events, `picking.py` and `faces.py` choose the best photos, `update.py` gets new versions, `ui/` is the window. Only `ui/` depends on the window. `project.py` keeps fields it doesn't know, so new ones can be added without breaking old events.
+`kuvappi/engine.py` develops, `denoise.py` removes noise, `rawio.py` reads files, `project.py` stores events, `picking.py` and `faces.py` choose the best photos, `update.py` gets new versions, `release.py` checks their signatures, `ui/` is the window. Only `ui/` depends on the window. `project.py` keeps fields it doesn't know, so new ones can be added without breaking old events.
 
-The update button compares `__version__` in `kuvappi/__init__.py` on `main` with its own, so raise it in every change that should reach users. `install.sh` builds a version beside the old one in `~/.local/opt/kuvappi` and replaces the start script last. The button is hidden when the app runs from source.
+### Publishing a version
+
+The update button only accepts versions signed with the owner's key, so a merge alone doesn't reach anyone who has 0.8.0 or newer. `release.py` explains what is signed.
+
+1. In the pull request, raise `__version__` in `kuvappi/__init__.py`. Earlier versions than 0.8.0 look only at that number on `main`.
+2. The owner runs `python3 tools/sign.py COMMIT` on their own computer, with the pull request's newest commit, and types the key's passphrase.
+3. Put the line it prints in `release.json`, as the pull request's last commit, and merge with a merge commit, not a squash.
+
+The key is made once with `python3 tools/sign.py --new-key`, and its public part goes into `KEYS` in `kuvappi/release.py`. Without the key no update can be published, so it needs a backup copy.
+
+`requirements.txt` has a checksum for every library file that may be installed, for 64-bit Intel and AMD Linux. When a version changes, take the new checksums from the library's page on pypi.org.
+
+### The installer
+
+`install.sh` builds a version beside the old one in `~/.local/opt/kuvappi` and replaces the start script last. The button is hidden when the app runs from source.
 
     RAW_DIR=/folder/with/arw python -m pytest tests

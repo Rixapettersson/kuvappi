@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 from . import __version__, edit
-from .files import write_atomic
+from .files import name_problem, write_atomic
 from .rawio import EXTENSIONS
 
 SUFFIX = ".photoevent"
@@ -65,15 +65,19 @@ class Project:
                 d = json.loads(candidate.read_text("utf-8"))
                 if d["format"] > FORMAT:
                     raise ProjectError("This event was saved by a newer version of the app.")
-                if not isinstance(d["photos"], dict):
-                    raise ValueError("photos")
+                if not isinstance(d["photos"], dict) or not all(
+                        isinstance(p, dict) and isinstance(p.get("edit", {}), dict) for p in d["photos"].values()):
+                    raise ValueError("its list of photos is damaged")
+                name = str(d["name"])
+                if name_problem(name):  # it becomes part of file names, and the file may come from someone else
+                    name = path.name.removesuffix(SUFFIX)
                 extra = {k: v for k, v in d.items() if k not in ("format", "app", "name", "source", "photos")}
-                p = cls(path, str(d["name"]), Path(d["source"]), d["photos"], extra)
+                p = cls(path, name, Path(d["source"]), d["photos"], extra)
                 p.recovered = candidate != path
                 return p
             except ProjectError:
                 raise
-            except (OSError, ValueError, KeyError, TypeError) as e:
+            except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
                 error = error or e
         raise ProjectError(f"The event file can't be read: {error}")
 
@@ -122,7 +126,7 @@ class Project:
     # Picking: {"on": picked, "by": "you" if chosen by hand, "situation", "view", "flags"}
     def pick(self, key: str) -> dict:
         v = self._photos.get(key, {}).get("pick")
-        return dict(v) if isinstance(v, dict) else {}
+        return dict(v) if isinstance(v, dict) and isinstance(v.get("flags", []), list) else {}
 
     def set_pick(self, key: str, value: dict) -> None:
         if value != self.pick(key):

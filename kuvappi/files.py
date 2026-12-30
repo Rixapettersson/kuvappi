@@ -32,6 +32,8 @@ def write_new(folder: Path, stem: str, suffix: str, data: bytes) -> Path:
 def write_numbered(folder: Path, name: str, suffix: str, data: bytes) -> Path:
     """Write to name_1, name_2... continuing after the highest number in the
     folder, so that a gap is never filled out of order. Never replaces a file."""
+    if Path(name).name != name:
+        raise ValueError("The name can't lead to another folder.")
     # Six digits at most: name_20260613.jpg is a date, not a number to go on from.
     used = re.compile(re.escape(name) + r"_(\d{1,6})" + re.escape(suffix), re.IGNORECASE)
     last = max((int(m[1]) for m in map(used.fullmatch, os.listdir(folder)) if m), default=0)

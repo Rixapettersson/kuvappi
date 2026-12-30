@@ -236,3 +236,35 @@ def test_preview_matches_export_and_original_is_untouched(tmp_path):
     assert export.export(f, e, ev, tmp_path / "out", f.parent, "Tori").name == "Tori_2.jpg"
     assert (hashlib.sha256(f.read_bytes()).hexdigest(), f.stat().st_mtime_ns) == before
     assert find_raws(f.parent)
+
+
+def event(folder, **changed):
+    (folder / "card").mkdir(exist_ok=True)
+    (folder / "card/A.ARW").write_bytes(b"raw")
+    d = {"format": 1, "name": "a", "source": str(folder / "card"), "photos": {}} | changed
+    path = folder / "Market.photoevent"
+    path.write_text(json.dumps(d))
+    return path
+
+
+@pytest.mark.parametrize("name", ["../elsewhere/x", "/tmp/x", "a/b", "..", "", "a\\b", "x\n"])
+def test_event_name_from_a_file_cant_lead_elsewhere(tmp_path, name):
+    p = Project.load(event(tmp_path, name=name))
+    assert p.name == "Market"
+    with pytest.raises(ValueError):
+        files.write_numbered(tmp_path, "../x", ".jpg", b"")
+
+
+@pytest.mark.parametrize("photos", [[], {"A.ARW": 5}, {"A.ARW": {"edit": 7}}, {"A.ARW": {"edit": None}}])
+def test_damaged_event_gives_a_message(tmp_path, photos):
+    with pytest.raises(ProjectError, match="can't be read"):
+        Project.load(event(tmp_path, photos=photos))
+
+
+def test_strange_event_files_do_no_harm(tmp_path):
+    p = Project.load(event(tmp_path, photos={"A.ARW": {"pick": {"on": True, "flags": 5}}}))
+    assert p.pick("A.ARW") == {}
+    path = event(tmp_path)
+    path.write_text("[" * 200000)
+    with pytest.raises(ProjectError):
+        Project.load(path)

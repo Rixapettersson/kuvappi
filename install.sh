@@ -68,7 +68,7 @@ if [[ ! -e "$env/ready" ]]; then
     echo "Installing Kuvappi and its libraries, about 200 MB."
     rm -rf -- "$env"
     python3 -m venv "$env"
-    "$env/bin/python" -m pip install --quiet --disable-pip-version-check --only-binary :all: -r "$here/requirements.txt"
+    "$env/bin/python" -m pip install --quiet --disable-pip-version-check --only-binary :all: --require-hashes -r "$here/requirements.txt"
     touch "$env/ready"
 else
     echo "Installing Kuvappi."

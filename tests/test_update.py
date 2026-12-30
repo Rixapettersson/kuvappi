@@ -1,9 +1,14 @@
 import functools
 import http.server
+import json
 import os
+import shutil
+import subprocess
+import sys
 import tarfile
 import threading
 import time
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -11,32 +16,46 @@ import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from kuvappi import update
+from kuvappi import release, update
 from kuvappi.project import Project
 from kuvappi.ui import window as window_module
 from kuvappi.ui.window import Window
 from kuvappi.update import NotPublished, Offline, Stopped, UpdateError, Updater
 
+sys.path.insert(0, str(Path(__file__).parent.parent / "tools"))
+import sign  # noqa: E402
+
+pytestmark = pytest.mark.skipif(not shutil.which("ssh-keygen"), reason="OpenSSH is needed to sign test versions")
+COMMIT = "0123456789abcdef" * 2 + "01234567"
+
 
 class Site:
-    """Stands in for GitHub: a version file and an archive whose installer runs `install`."""
+    """Stands in for GitHub: signed release information, and an archive whose installer runs `install`."""
 
-    def __init__(self, folder, url):
-        self.folder, self.url = folder, url
+    def __init__(self, folder, url, key):
+        self.folder, self.url, self.key = folder, url, key
 
-    def publish(self, version, install="exit 0", inside=None):
+    def publish(self, version, install="exit 0", inside=None, **changed):
+        """`changed` replaces parts of the release information after it was signed."""
         source = self.folder.parent / f"repo-{version}"
         (source / "kuvappi").mkdir(parents=True)
         (source / "kuvappi/__init__.py").write_text(f'__version__ = "{inside or version}"\n')
         (source / "install.sh").write_text(install)
         with tarfile.open(self.folder / "source", "w:gz") as t:
             t.add(source, source.name)
-        (self.folder / "version").write_text(f'__version__ = "{version}"\n')
+        r = release.Release(version, COMMIT, release.digest(source))
+        d = {"version": version, "commit": r.commit, "files": r.files, "signature": sign.signature(self.key, r.message())}
+        (self.folder / release.FILE).write_text(json.dumps(d | changed))
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
+
+
+def make_key(path):
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", str(path)], check=True)
+    return path
 
 
 @pytest.fixture
@@ -45,10 +64,12 @@ def github(tmp_path, monkeypatch):
     folder.mkdir()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=folder))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    site = Site(folder, f"http://127.0.0.1:{server.server_port}")
+    key = make_key(tmp_path / "key")
+    site = Site(folder, f"http://127.0.0.1:{server.server_port}", key)
+    monkeypatch.setattr(release, "KEYS", (sign.public(key),))
     monkeypatch.setenv("no_proxy", "127.0.0.1")
-    monkeypatch.setattr(update, "VERSION_URL", site.url + "/version")
-    monkeypatch.setattr(update, "SOURCE_URL", site.url + "/source")
+    monkeypatch.setattr(update, "RELEASE_URL", f"{site.url}/{release.FILE}")
+    monkeypatch.setattr(update, "SOURCE_URL", site.url + "/source?{commit}")
     yield site
     server.shutdown()
     server.server_close()
@@ -64,10 +85,10 @@ def test_only_a_newer_version_is_an_update(github):
 def test_why_a_check_fails(github, monkeypatch):
     with pytest.raises(NotPublished):
         Updater("0.1").check()
-    (github.folder / "version").write_text("something else")
-    with pytest.raises(UpdateError, match="can't be read"):
+    (github.folder / release.FILE).write_text("something else")
+    with pytest.raises(UpdateError, match="isn't signed"):
         Updater("0.1").check()
-    monkeypatch.setattr(update, "VERSION_URL", "http://127.0.0.1:9/version")
+    monkeypatch.setattr(update, "RELEASE_URL", "http://127.0.0.1:9/x")
     with pytest.raises(Offline):
         Updater("0.1").check()
 
@@ -84,13 +105,77 @@ def test_install_problems(github, tmp_path):
         Updater("0.4.0").install()
     assert "no space left" in e.value.details
     github.publish("0.6.0", f"touch {tmp_path}/ran", inside="0.4.0")
-    with pytest.raises(UpdateError, match="isn't newer"):
+    with pytest.raises(UpdateError, match="isn't the version that was signed"):
         Updater("0.4.0").install()
     archive = github.folder / "source"
     archive.write_bytes(archive.read_bytes()[:60])
     with pytest.raises(UpdateError, match="damaged"):
         Updater("0.4.0").install()
     assert not (tmp_path / "ran").exists()
+
+
+def test_only_the_owners_versions_are_installed(github, tmp_path, monkeypatch):
+    ran = tmp_path / "ran"
+
+    def refused(match):
+        with pytest.raises(UpdateError, match=match):
+            Updater("0.4.0").install()
+        assert not ran.exists()
+    # Someone who can change everything on GitHub, but doesn't have the key.
+    github.publish("0.5.0", f"touch {ran}")
+    honest = json.loads((github.folder / release.FILE).read_text())
+    github.publish("0.6.0", f"touch {ran}", signature=honest["signature"])
+    refused("isn't signed")
+    github.key = make_key(tmp_path / "other")
+    github.publish("0.7.0", f"touch {ran}")
+    refused("isn't signed")
+    (github.folder / release.FILE).write_text(json.dumps(honest))  # the signed information, but other files
+    refused("isn't the version that was signed")
+    (github.folder / release.FILE).write_text(json.dumps(honest | {"version": "9.0"}))
+    refused("isn't signed")
+    with pytest.raises(UpdateError, match="isn't newer"):  # an old version, properly signed
+        (github.folder / release.FILE).write_text(json.dumps(honest))
+        Updater("0.5.0").install()
+    monkeypatch.setattr(release, "KEYS", ())
+    refused("isn't signed")
+
+
+def test_a_signature_made_for_something_else_is_refused(tmp_path, monkeypatch):
+    key = make_key(tmp_path / "key")
+    r = release.Release("1.0", COMMIT, "0" * 64)
+    d = {"version": r.version, "commit": r.commit, "files": r.files}
+    good = json.dumps(d | {"signature": sign.signature(key, r.message())})
+    keys = (sign.public(key),)
+    assert release.read(good, keys) == r
+    monkeypatch.setattr(release, "NAMESPACE", "git")
+    other = json.dumps(d | {"signature": sign.signature(key, r.message())})
+    monkeypatch.undo()
+    with pytest.raises(release.BadRelease, match="isn't meant"):
+        release.read(other, keys)
+    text = json.loads(good)["signature"]
+    for i in range(0, len(text), 7):  # damaged anywhere, it's refused and never causes another error
+        with pytest.raises(release.BadRelease):
+            release.read(json.dumps(d | {"signature": text[:i]}), keys)
+        with pytest.raises(release.BadRelease):
+            release.read(json.dumps(d | {"signature": text[:i] + ("A" if text[i] != "A" else "B") + text[i + 1:]}), keys)
+
+
+def test_checksum_covers_names_contents_and_nothing_hidden(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a/b").write_text("x")
+    seen = {release.digest(tmp_path)}
+    (tmp_path / release.FILE).write_text("not counted")
+    assert release.digest(tmp_path) in seen
+    (tmp_path / "a/b").write_text("y")
+    seen.add(release.digest(tmp_path))
+    (tmp_path / "a/b").rename(tmp_path / "a/c")
+    seen.add(release.digest(tmp_path))
+    (tmp_path / ".extra").write_text("")
+    seen.add(release.digest(tmp_path))
+    assert len(seen) == 4
+    (tmp_path / "link").symlink_to("a/c")
+    with pytest.raises(release.BadRelease):
+        release.digest(tmp_path)
 
 
 def test_stop_ends_the_installer_and_what_it_started(github, tmp_path):
@@ -182,3 +267,8 @@ def test_no_button_when_run_from_source(tmp_path):
     w = Window(tmp_path / "d", tmp_path / "c", QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat), tmp_path)
     assert w.updates is None
     w.close()
+
+
+def test_the_apps_own_key_is_there():
+    """Without it a published version could never be updated again."""
+    assert release.KEYS and all(k.startswith("ssh-ed25519 ") and len(k.split()) == 2 for k in release.KEYS)

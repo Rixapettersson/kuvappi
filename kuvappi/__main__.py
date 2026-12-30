@@ -14,6 +14,7 @@ def main() -> int:
     from .ui.window import APP, Window
 
     if "--check" in sys.argv:  # the installer: everything above could be loaded
+        from cryptography.hazmat.primitives.asymmetric import ed25519  # noqa: F401, needed only by updates
         return 0
     app = QApplication(sys.argv)
     app.setApplicationName("kuvappi")
