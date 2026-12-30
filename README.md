@@ -1,19 +1,28 @@
 # Kuvappi
 
-Version 0.5.1
+Version 0.6.1
 
 Opens a folder or memory card of RAW photos, edits them without changing the originals, and exports finished JPEGs.
 
-## Install on CachyOS
+## Install
 
-1. Open a terminal and run:
+1. Open a terminal and install what Kuvappi needs:
 
-       sudo pacman -S --needed git
+   | System | Command |
+   |---|---|
+   | CachyOS, Arch | `sudo pacman -S --needed git` |
+   | Fedora | `sudo dnf install git` |
+   | Ubuntu 24.04 or newer, Linux Mint 22, Debian 13 | `sudo apt install git python3-venv libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxkbcommon-x11-0` |
+
+2. Install Kuvappi, for your user only:
+
        git clone https://github.com/Rixapettersson/kuvappi
        bash kuvappi/install.sh
 
-   The app is installed for your user only. From a zip, unpack it and run `bash install.sh` in its folder instead.
-2. Open **Kuvappi** from the application menu.
+   From a zip, unpack it and run `bash install.sh` in its folder instead. If something is still missing, the installer says what to install.
+3. Open **Kuvappi** from the application menu.
+
+It needs Python 3.12 to 3.15 and a 64-bit Intel or AMD computer. Ubuntu 22.04 and Debian 12 have an older Python, so it can't be installed there. It has been tested on Ubuntu 24.04 and 26.04, Debian 13 and Fedora 45.
 
 If the app stops opening after a big system update, install it again from the newest version. To remove the program, run `bash install.sh --remove`; your events and looks stay.
 
