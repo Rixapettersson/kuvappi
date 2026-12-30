@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from photoapp import picking
-from photoapp.faces import Faces
+from photoapp.faces import Face, Faces
 from photoapp.picking import Measured, pick, sharpness
 from photoapp.project import Project
 from test_core import RAWS, card, raw  # noqa: F401
@@ -69,6 +69,30 @@ def test_closed_eyes_are_kept_when_there_is_nothing_better():
 
 def test_a_dark_evening_is_not_a_fault():
     assert on(pick({k: m(i, 1.4 + i / 100, light=25) for i, k in enumerate("abc")})) == {"c"}
+
+
+class Found:
+    """Stands in for Faces, with faces at known places."""
+
+    def __init__(self, *faces):
+        self.faces = [Face(box, 1., closed=closed, read=True) for box, closed in faces]
+
+    def find(self, _):
+        return self.faces
+
+
+def test_eyes_are_read_from_small_faces_but_not_from_the_background():
+    im = noisy(picture(), 12)
+    im[:, 600:] = cv2.GaussianBlur(im, (0, 0), 4)[:, 600:]
+    front, behind = (100, 100, 200, 200), (800, 100, 200, 200)
+    a = picking.measure_image(im, Found((front, .1), (behind, .9)))
+    assert a.closed == 0 and a.shut == 0 and a.face_sharp > picking.FACE_BLURRY
+    b = picking.measure_image(im, Found(((100, 100, 45, 45), .9), ((200, 100, 45, 45), .1)))
+    assert b.closed == .5 and b.shut > 0 and b.face_sharp is None
+
+
+def test_eyes_that_are_more_open_win():
+    assert on(pick({"a": m(0, 1.55, shut=.15), "b": m(1, 1.5)})) == {"b"}
 
 
 def test_long_series_get_two_and_every_good_photo_can_be_kept():

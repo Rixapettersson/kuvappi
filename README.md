@@ -1,6 +1,6 @@
 # Kuvappi
 
-Version 0.5
+Version 0.5.1
 
 Opens a folder or memory card of RAW photos, edits them without changing the originals, and exports finished JPEGs.
 
@@ -53,7 +53,7 @@ Photos taken close together that look alike form a **situation**, and a situatio
 - **The best of each view**: the sharpest photo with open eyes, or two from views of ten or more photos.
 - **Every good photo**: everything that is sharp, bright enough and has open eyes.
 
-Blurry, shaken and much too dark photos aren't picked, nor are ones where the faces are out of focus. If every photo of a view has closed eyes, the best one is picked anyway and marked **Eyes closed?**. Looking down can look like closed eyes.
+Blurry, shaken and much too dark photos aren't picked, nor are ones where the faces are out of focus. If every photo of a view has closed eyes, the best one is picked anyway and marked **Eyes closed?**. Small faces in group photos count too; blurry people in the background don't. Looking down can look like closed eyes.
 
 Picked photos have a green frame and a tick. The list in the toolbar shows all, picked, not picked, or the ones **to check**: doubtful picks, and views that nothing was picked from. Your own choices stay when you pick again, and Ctrl+Z undoes. To give all picks the same look, choose **Picked** in the toolbar list, tick **Select all** and choose a look. **Select all** only takes the photos that are shown.
 
