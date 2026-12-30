@@ -2,7 +2,7 @@
 
 Version 0.8.0
 
-Opens a folder or memory card of RAW photos, edits them without changing the originals, and exports finished JPEGs.
+Opens a folder or memory card of RAW photos, picks the best photos and edits them without changing the originals, and exports finished JPEGs.
 
 ## Install
 
