@@ -18,7 +18,9 @@ FILE = "release.json"
 NAMESPACE = "kuvappi-release"  # so that the key's signatures for anything else aren't accepted here
 # Public keys, as in an OpenSSH .pub file but without the comment. To change the key, add the new one, sign that
 # version with the old one, and remove the old one in a later version.
-KEYS: tuple[str, ...] = ()
+KEYS: tuple[str, ...] = (
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJFAziMbcpG7LsiFBOYZameqPmM/U4FApAAtKPzJMgpH",
+)
 
 
 class BadRelease(ValueError):
