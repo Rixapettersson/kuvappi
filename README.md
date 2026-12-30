@@ -1,6 +1,6 @@
 # Kuvappi
 
-Version 0.6.1
+Version 0.7.0
 
 Opens a folder or memory card of RAW photos, edits them without changing the originals, and exports finished JPEGs.
 
@@ -30,7 +30,7 @@ If the app stops opening after a big system update, install it again from the ne
 
 When a newer version is on GitHub, an **Update** button appears on the start page and in the toolbar. Click it, keep working while the new version installs, and click **Restart** when you're ready. Your edits are saved and the same event opens again. If an update fails or is interrupted, the version you have stays as it was.
 
-No account is needed. Updates are for everyone once the repository is public; until then the start page says they aren't published.
+No account is needed.
 
 To update by hand, run `bash install.sh` from a newer copy of the source.
 
@@ -40,7 +40,7 @@ To update by hand, run `bash install.sh` from a newer copy of the source.
 2. **Pick best**: the app looks through the photos and picks the best ones. See below.
 3. Double-click a photo to edit it. Exposure 0 is the brightness of the camera's own JPEG.
 4. **Looks**: tick the photos you want, or **Select all** above them, then choose a look from **Apply a look**. A click on a look in the list on the left does the same. **Save as a look** keeps your own settings. A look never includes exposure, white balance or crop.
-5. **Export**: full-size JPEGs, by default into the event's own `JPEG` folder.
+5. **Export**: full-size JPEGs, by default into the event's own `JPEG` folder. They are named `<event>_1.jpg`, `<event>_2.jpg` and so on, in the order they were taken.
 
 | Key | |
 |---|---|
@@ -71,13 +71,13 @@ Everything runs on your computer. Nothing is uploaded, moved or deleted. The app
 ## Where things are
 
 - `Pictures/<event>/<event>.photoevent`: the edits, saved as you work. The previous save is beside it as `.bak`.
-- `Pictures/<event>/JPEG/`: exports. An existing file is never replaced; the new one gets `_2`.
+- `Pictures/<event>/JPEG/`: exports. An existing file is never replaced. A later export into the same folder continues from the highest number, so a photo exported again gets a new number and the older file stays.
 - `~/.local/share/kuvappi/looks/`: your looks, one small file each.
 - RAW files are only opened for reading. If they're on a card, keep the card connected while you edit, or copy them to the computer first.
 
 ## Not in this version
 
-Matching photos to each other, numbered export (`NIMI_1.jpg`), copying from the card, lens corrections, a Windows installer.
+Matching photos to each other, copying from the card, lens corrections, a Windows installer.
 
 ## For development
 

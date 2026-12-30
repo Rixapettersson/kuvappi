@@ -909,7 +909,7 @@ class Window(QMainWindow):
         p = self.project
         self.last_folder = folder
         jobs = [(p.file(k), p.edit(k), p.base_ev(k)) for k in keys]
-        self.exporter = Exporter(jobs, folder, p.source, p.path.parent, self)
+        self.exporter = Exporter(jobs, folder, p.source, p.name, p.path.parent, self)
         self.exporter.progress.connect(self._export_progress)
         self.exporter.finished.connect(self._exported)
         self.export_started = time.monotonic()

@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from . import __version__, engine, exif, rawio
-from .files import inside, write_new
+from .files import inside, write_numbered
 
 QUALITY = 97
 
@@ -33,9 +33,16 @@ def render_full(path, edit: dict, base_ev: float | None, photo: rawio.Photo | No
     return engine.develop(full, p.info, base_ev, edit, guide=p.proxy(edge=1024))
 
 
-def export(path, edit: dict, base_ev: float | None, folder, source, event_folder=None) -> Path:
-    """Develop one RAW file into `folder`. Never replaces a file, and keeps out
-    of the originals' folder (the event's own folder is fine wherever it is)."""
+def shooting_order(path):
+    """Sort key: the time taken, then the file name. Photos without a time come last."""
+    t = exif.taken(path)
+    return t is None, t or 0, str(path).lower()
+
+
+def export(path, edit: dict, base_ev: float | None, folder, source, name: str, event_folder=None) -> Path:
+    """Develop one RAW file into `folder` as `name`_1.jpg, or the next number.
+    Never replaces a file, and keeps out of the originals' folder (the event's
+    own folder is fine wherever it is)."""
     folder = Path(folder)
     check_folder(folder, source, event_folder)
     im = render_full(path, edit, base_ev)
@@ -48,7 +55,7 @@ def export(path, edit: dict, base_ev: float | None, folder, source, event_folder
     data = data.tobytes()
     data = data[:2] + exif.segment(path, (w, h), f"Kuvappi {__version__}") + data[2:]
     folder.mkdir(parents=True, exist_ok=True)
-    out = write_new(folder, Path(path).stem, ".jpg", data)
+    out = write_numbered(folder, name, ".jpg", data)
     back = cv2.imdecode(np.fromfile(out, np.uint8), cv2.IMREAD_REDUCED_COLOR_8)
     if back is None or out.stat().st_size != len(data):
         raise ExportError(f"{out.name} was written but can't be read back.")

@@ -182,6 +182,17 @@ def test_nothing_is_overwritten(tmp_path):
     assert sorted(x.name for x in tmp_path.iterdir()) == ["a.jpg", "a_2.jpg"]
 
 
+def test_numbers_continue_and_nothing_is_replaced(tmp_path):
+    def write():
+        return files.write_numbered(tmp_path, "Tori (1)", ".jpg", b"new").name
+    assert [write(), write()] == ["Tori (1)_1.jpg", "Tori (1)_2.jpg"]
+    for other in ("Tori (1)_9.JPG", "Tori (1)_20260613.jpg", "Tori (1)_ilta_40.jpg", "Tori_50.jpg"):
+        (tmp_path / other).write_bytes(b"old")
+    (tmp_path / "Tori (1)_1.jpg").unlink()
+    assert [write(), write()] == ["Tori (1)_10.jpg", "Tori (1)_11.jpg"]
+    assert (tmp_path / "Tori (1)_9.JPG").read_bytes() == b"old"
+
+
 def test_exports_stay_out_of_the_originals_folder(tmp_path):
     export.check_folder(tmp_path / "out", tmp_path / "card")
     export.check_folder(tmp_path / "card/Event/JPEG", tmp_path / "card", tmp_path / "card/Event")
@@ -217,11 +228,11 @@ def test_preview_matches_export_and_original_is_untouched(tmp_path):
     ev = export.base_exposure(p)
     p.denoise()
     small = engine.develop(p.proxy(.5, 1), p.info, ev, e, (900, 602))
-    out = export.export(f, e, ev, tmp_path / "out", f.parent)
+    out = export.export(f, e, ev, tmp_path / "out", f.parent, "Tori")
     big = cv2.imread(str(out))[..., ::-1]
     assert big.shape[1::-1] == engine.frame_size(p.info.size, e)
     a, b = (cv2.resize(x, (90, 60), interpolation=cv2.INTER_AREA).astype(int) for x in (small, big))
     assert np.abs(a - b).mean() < 1.5
-    assert export.export(f, e, ev, tmp_path / "out", f.parent).name == f.stem + "_2.jpg"
+    assert export.export(f, e, ev, tmp_path / "out", f.parent, "Tori").name == "Tori_2.jpg"
     assert (hashlib.sha256(f.read_bytes()).hexdigest(), f.stat().st_mtime_ns) == before
     assert find_raws(f.parent)

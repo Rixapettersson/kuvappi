@@ -12,7 +12,6 @@ import json
 import os
 import tempfile
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
 from pathlib import Path
 
 import cv2
@@ -127,16 +126,6 @@ def measure_image(rgb: np.ndarray, faces: Faces) -> Measured:
     return m
 
 
-def _taken(path, fallback: float | None) -> float | None:
-    _, tags = exif.read(path)
-    try:
-        t = datetime.strptime(tags[0x9003][2][:19].decode("ascii"), "%Y:%m:%d %H:%M:%S")
-        part = tags[0x9291][2].split(b"\0")[0].decode("ascii").strip() if 0x9291 in tags else ""
-        return (t - datetime(1970, 1, 1)).total_seconds() + (float("0." + part) if part.isdigit() else 0)
-    except (KeyError, ValueError):
-        return fallback
-
-
 def measure(path, faces: Faces) -> Measured:
     rgb, info = rawio.peek(path)
     if rgb is None or max(rgb.shape[:2]) < 700:
@@ -148,7 +137,8 @@ def measure(path, faces: Faces) -> Measured:
         rgb = engine.develop(photo.proxy(), photo.info, export.base_exposure(photo), e, (round(w * s), round(h * s)))
         info = info or (None, photo.info.focal)
     m = measure_image(rgb, faces)
-    m.time, m.focal = _taken(path, info[0]), float(info[1])
+    time = exif.taken(path)
+    m.time, m.focal = info[0] if time is None else time, float(info[1])
     return m
 
 

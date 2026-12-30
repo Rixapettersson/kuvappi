@@ -347,9 +347,10 @@ class Exporter(_Threads):
     progress = Signal(int, int, str)
     finished = Signal(list, list, bool)  # files, [(name, problem)], cancelled
 
-    def __init__(self, jobs, folder, source, event_folder, parent=None):
+    def __init__(self, jobs, folder, source, name, event_folder, parent=None):
         super().__init__(parent)
-        self.jobs, self.folder, self.source, self.event_folder = jobs, folder, source, event_folder
+        self.jobs, self.folder, self.source = jobs, folder, source
+        self.name, self.event_folder = name, event_folder
         self._threads = [threading.Thread(target=self._run, daemon=True)]
 
     def begin(self):
@@ -358,12 +359,14 @@ class Exporter(_Threads):
 
     def _run(self):
         files, problems = [], []
-        for i, (path, edit, base_ev) in enumerate(self.jobs):
+        # A number is given when a file is written, so a photo that fails leaves no gap.
+        for i, (path, edit, base_ev) in enumerate(sorted(self.jobs, key=lambda j: export.shooting_order(j[0]))):
             if self.stopping:
                 break
             self.progress.emit(i, len(self.jobs), path.name)
             try:
-                files.append(export.export(path, edit, base_ev, self.folder, self.source, self.event_folder))
+                files.append(export.export(path, edit, base_ev, self.folder, self.source, self.name,
+                                           self.event_folder))
             except Exception as e:
                 problems.append((path.name, explain(e)))
                 if isinstance(e, OSError) and e.errno in (28, 30, 122):  # disk full, read-only, quota

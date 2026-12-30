@@ -172,7 +172,10 @@ class ExportDialog(QDialog):
         self.folder = FolderRow("Where should the finished photos go?", start)
         v.addWidget(QLabel("Folder"))
         v.addWidget(self.folder)
-        note = QLabel("JPEG at full size and top quality. Files keep the camera's name, and nothing is overwritten.")
+        note = QLabel(f"JPEG at full size and top quality, named {project.name}_1.jpg, {project.name}_2.jpg and so on in "
+                      "the order they were taken. If the folder already has some, the numbers continue from there. "
+                      "Nothing is overwritten.")
+        note.setTextFormat(Qt.TextFormat.PlainText)
         note.setObjectName("quiet")
         note.setWordWrap(True)
         v.addWidget(note)
