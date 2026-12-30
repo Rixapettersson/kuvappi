@@ -19,12 +19,30 @@ if [[ "${1:-}" == "--remove" ]]; then
     exit 0
 fi
 
+# What each family of systems calls the packages that are needed besides a normal desktop.
+if command -v pacman >/dev/null; then
+    get_python="sudo pacman -S --needed python"
+    get_libraries="sudo pacman -S --needed xcb-util-cursor xcb-util-wm xcb-util-keysyms libxkbcommon-x11"
+elif command -v apt-get >/dev/null; then
+    get_python="sudo apt install python3-venv"
+    get_libraries="sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxkbcommon-x11-0"
+elif command -v dnf >/dev/null; then
+    get_python="sudo dnf install python3"
+    get_libraries="sudo dnf install xcb-util-cursor xcb-util-wm xcb-util-keysyms libxkbcommon-x11"
+else
+    get_python="" get_libraries=""
+fi
 if ! command -v python3 >/dev/null; then
-    echo "Python is missing. Install it with:  sudo pacman -S python"
+    echo "Python is missing. Install it${get_python:+ with:  $get_python}"
     exit 1
 fi
 if ! python3 -c 'import sys; sys.exit(not (3, 12) <= sys.version_info[:2] <= (3, 15))'; then
     echo "Kuvappi needs Python 3.12 to 3.15, but this computer has $(python3 --version)."
+    exit 1
+fi
+if ! python3 -c 'import venv, ensurepip' 2>/dev/null; then  # Debian and Ubuntu keep these in their own package
+    echo "A part of Python is missing. Install it${get_python:+ with:  $get_python}"
+    echo "Then run this again."
     exit 1
 fi
 
@@ -55,7 +73,10 @@ if [[ ! -e "$env/ready" ]]; then
 else
     echo "Installing Kuvappi."
 fi
-PYTHONPATH="$app" "$env/bin/python" -P -m kuvappi --check
+if ! PYTHONPATH="$app" "$env/bin/python" -P -m kuvappi --check; then
+    echo "Kuvappi can't start on this computer. The lines above say why. It needs a system with a normal desktop."
+    exit 1
+fi
 
 cat >"$target/kuvappi.new" <<EOF
 #!/bin/sh
@@ -94,4 +115,11 @@ rm -f -- "$old_menu" "$old_icon"
 for old in "$target"/app.* "$target"/env-*; do
     [[ "$keep" == *" ${old##*/} "* ]] || rm -rf -- "$old" || true
 done
-echo "Done. Open Kuvappi from the application menu, or run: $target/kuvappi"
+if missing="$("$env/bin/python" -I "$app/kuvappi/windowcheck.py")"; then
+    echo "Done. Open Kuvappi from the application menu, or run: $target/kuvappi"
+else
+    echo "Kuvappi is installed, but it can't open a window yet, because the system lacks a library:"
+    echo "$missing"
+    echo "Install what is missing${get_libraries:+ with:  $get_libraries}"
+    echo "Then open Kuvappi from the application menu, or run: $target/kuvappi"
+fi
