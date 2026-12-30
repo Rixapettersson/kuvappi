@@ -21,11 +21,14 @@ import numpy as np
 from . import exif, rawio
 from .faces import Faces
 
-VERSION = 1          # of the measurements; a new number makes old cached ones unused
+VERSION = 2          # of the measurements; a new number makes old cached ones unused
 EDGE = 1200          # sharpness and faces are measured at this size
+FINE_EDGE = 1920     # and the finest detail of faces at this size
 BLURRY = 1.25        # see sharpness()
 FACE_BLURRY = 1.15
-EYES_CLOSED = 0.5
+EYES_CLOSED = 0.4
+EYES_OPEN = 0.2      # up to this, eyes are as open as they need to be
+IN_FOCUS = 0.4       # a face with less than this share of the best face's detail is background
 FEW, MANY = "best", "good"   # how many to pick: the best of each view, or every good photo
 
 FLAGS = {"blurry": "Blurry", "face": "Face not sharp", "eyes": "Eyes closed?", "dark": "Too dark",
@@ -39,7 +42,8 @@ class Measured:
     focal: float = 0.0
     sharp: float = 0.0           # of the sharpest parts of the whole photo
     face_sharp: float | None = None
-    closed: float = 0.0          # share of the main faces whose eyes look closed
+    closed: float = 0.0          # share of the main faces in focus whose eyes look closed
+    shut: float = 0.0            # how far their eyes are from open, on average
     smile: float = 0.0
     faces: int = 0
     light: float = 0.0           # mean brightness, 0-255
@@ -71,6 +75,17 @@ def sharpness(grey: np.ndarray, quantile=.995) -> float:
     return worst
 
 
+def _detail(grey: np.ndarray, box) -> float:
+    """Finest detail in the middle of a face, relative to its brightness. Unlike
+    sharpness(), this tells a face in focus from one in the background."""
+    x, y, w, h = box
+    part = grey[max(round(y + .1 * h), 0):round(y + .9 * h), max(round(x + .15 * w), 0):round(x + .85 * w)]
+    if not part.size:
+        return 0.0
+    part = part.astype(np.float32)
+    return float((part - cv2.GaussianBlur(part, (0, 0), 1)).std() / (part.mean() + 1))
+
+
 def _fit(im, edge):
     s = edge / max(im.shape[:2])
     return im if s >= 1 else cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
@@ -85,19 +100,25 @@ def measure_image(rgb: np.ndarray, faces: Faces) -> Measured:
         size = [max(f.box[2:]) for f in found]
         main = [f for f, s in zip(found, size) if s >= .45 * max(size)]
         m.faces = len(main)
+        fine = cv2.cvtColor(np.ascontiguousarray(_fit(rgb, FINE_EDGE)), cv2.COLOR_RGB2GRAY)
+        scale = fine.shape[1] / grey.shape[1]
+        detail = [_detail(fine, [v * scale for v in f.box]) for f in main]
         judged, sharp = [], []
-        for f in main:
+        for f, d in zip(main, detail):
+            if d < IN_FOCUS * max(detail):  # someone in the background
+                continue
             x, y, w, h = (round(v) for v in f.box)
             part = grey[max(y, 0):y + h, max(x, 0):x + w]
-            if min(part.shape) < 60:  # too small to judge
-                continue
-            sharp.append(sharpness(part, .97))
-            if sharp[-1] >= FACE_BLURRY:
-                judged.append(f)
+            if min(part.shape) >= 60:  # sharpness can't be judged from a smaller one, but eyes can
+                sharp.append(sharpness(part, .97))
+                if sharp[-1] < FACE_BLURRY:
+                    continue
+            judged.append(f)
         if sharp:
             m.face_sharp = max(sharp)  # one person in focus is enough
         if judged:
             m.closed = float(np.mean([f.closed > EYES_CLOSED for f in judged]))
+            m.shut = float(np.mean([max(f.closed - EYES_OPEN, 0) for f in judged]))
             m.smile = float(np.mean([f.smile for f in judged]))
     hsv = cv2.cvtColor(_fit(im, 800), cv2.COLOR_RGB2HSV)
     c = cv2.calcHist([hsv], [0, 1], None, [16, 8], [0, 180, 0, 256])
@@ -202,7 +223,7 @@ def flags(m: Measured, usual_light: float) -> list[str]:
 
 def score(m: Measured) -> float:
     sharp = m.sharp if m.face_sharp is None else (m.sharp + m.face_sharp) / 2
-    return sharp - .5 * m.closed + .06 * m.smile - .5 * m.clipped
+    return sharp - .5 * m.closed - m.shut + .06 * m.smile - .5 * m.clipped
 
 
 def pick(measured: dict[str, Measured], how=FEW) -> dict[str, dict]:
