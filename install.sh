@@ -5,13 +5,16 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
-target="$HOME/.local/opt/photo-app"
-menu="$data/applications/photo-app.desktop"
-icon="$data/icons/hicolor/scalable/apps/photo-app.svg"
+target="$HOME/.local/opt/kuvappi"
+menu="$data/applications/kuvappi.desktop"
+icon="$data/icons/hicolor/scalable/apps/kuvappi.svg"
+old_target="$HOME/.local/opt/photo-app"
+old_menu="$data/applications/photo-app.desktop"
+old_icon="$data/icons/hicolor/scalable/apps/photo-app.svg"
 
 if [[ "${1:-}" == "--remove" ]]; then
-    rm -rf -- "$target"
-    rm -f -- "$menu" "$icon"
+    rm -rf -- "$target" "$old_target"
+    rm -f -- "$menu" "$icon" "$old_menu" "$old_icon"
     echo "Kuvappi was removed. Your events, looks and photos are still there."
     exit 0
 fi
@@ -36,8 +39,8 @@ fi
 # The new version is built beside the old one. Replacing the start script is the
 # last step, so until then a failure or a power cut leaves the old version as it was.
 app="$(mktemp -d "$target/app.XXXXXX")"
-trap 'rm -rf -- "$app"; rm -f -- "$target/photo-app.new"' EXIT
-cp -r "$here/photoapp" "$app/photoapp"
+trap 'rm -rf -- "$app"; rm -f -- "$target/kuvappi.new"' EXIT
+cp -r "$here/kuvappi" "$app/kuvappi"
 
 # Versions that need the same libraries share them. A system update can change
 # the Python version, and then the libraries are installed again.
@@ -52,33 +55,43 @@ if [[ ! -e "$env/ready" ]]; then
 else
     echo "Installing Kuvappi."
 fi
-PYTHONPATH="$app" "$env/bin/python" -P -m photoapp --check
+PYTHONPATH="$app" "$env/bin/python" -P -m kuvappi --check
 
-cat >"$target/photo-app.new" <<EOF
+cat >"$target/kuvappi.new" <<EOF
 #!/bin/sh
 export PYTHONPATH="$app"
-exec "$env/bin/python" -P -m photoapp "\$@"
+exec "$env/bin/python" -P -m kuvappi "\$@"
 EOF
-chmod +x "$target/photo-app.new"
-cp "$here/photo-app.svg" "$icon"
+chmod +x "$target/kuvappi.new"
+
+# What the previous version uses stays until the next update, because it may still be open.
+keep=" ${app##*/} ${env##*/} ${KUVAPPI_KEEP:-} $(grep -oE 'app\.[A-Za-z0-9]{6}|env-[0-9a-f]{12}' "$target/kuvappi" 2>/dev/null | tr '\n' ' ' || true) "
+sync -f "$target" || true
+mv -f "$target/kuvappi.new" "$target/kuvappi"
+trap - EXIT
+cp "$here/kuvappi.svg" "$icon"
 cat >"$menu" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Kuvappi
 Comment=Edit RAW photos
-Exec="$target/photo-app"
-Icon=photo-app
+Exec="$target/kuvappi"
+Icon=kuvappi
 Terminal=false
 Categories=Graphics;Photography;
-StartupWMClass=photo-app
+StartupWMClass=kuvappi
 EOF
 
-# What the previous version uses stays until the next update, because it may still be open.
-keep=" ${app##*/} ${env##*/} ${PHOTO_APP_KEEP:-} $(grep -oE 'app\.[A-Za-z0-9]{6}|env-[0-9a-f]{12}' "$target/photo-app" 2>/dev/null | tr '\n' ' ' || true) "
-sync -f "$target" || true
-mv -f "$target/photo-app.new" "$target/photo-app"
-trap - EXIT
-for old in "$target"/app.* "$target"/env-* "$target/photoapp" "$target/env"; do
+# Versions before 0.6 were called photo-app. The app itself deletes their folder once no
+# window of them is open; until then their start script opens this version.
+if [[ -e "$old_target/photo-app" ]]; then
+    printf '#!/bin/sh\nexec "%s/kuvappi" "$@"\n' "$target" >"$old_target/photo-app.new"
+    chmod +x "$old_target/photo-app.new"
+    mv -f "$old_target/photo-app.new" "$old_target/photo-app"
+fi
+rm -f -- "$old_menu" "$old_icon"
+
+for old in "$target"/app.* "$target"/env-*; do
     [[ "$keep" == *" ${old##*/} "* ]] || rm -rf -- "$old" || true
 done
-echo "Done. Open Kuvappi from the application menu, or run: $target/photo-app"
+echo "Done. Open Kuvappi from the application menu, or run: $target/kuvappi"

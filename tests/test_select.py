@@ -7,11 +7,11 @@ from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from photoapp import edit as E
-from photoapp.project import Project
-from photoapp.ui.gallery import Tile
-from photoapp.ui.style import STYLE
-from photoapp.ui.window import Window
+from kuvappi import edit as E
+from kuvappi.project import Project
+from kuvappi.ui.gallery import Tile
+from kuvappi.ui.style import STYLE
+from kuvappi.ui.window import Window
 
 N = 12
 

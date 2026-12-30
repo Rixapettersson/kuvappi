@@ -5,10 +5,10 @@ import cv2
 import numpy as np
 import pytest
 
-from photoapp import picking
-from photoapp.faces import Face, Faces
-from photoapp.picking import Measured, pick, sharpness
-from photoapp.project import Project
+from kuvappi import picking
+from kuvappi.faces import Face, Faces
+from kuvappi.picking import Measured, pick, sharpness
+from kuvappi.project import Project
 from test_core import RAWS, card, raw  # noqa: F401
 
 

@@ -1,8 +1,3 @@
-__version__ = "0.5.1"
-
-import os
-
-# The engine runs its own threads. Letting the maths library start more of
-# them inside each one makes everything several times slower.
-for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
-    os.environ.setdefault(_name, "1")
+# Kuvappi's code is in the folder kuvappi. This file only lets versions 0.5.0 and 0.5.1, which look for the
+# version number here, find their update. The number never needs to change: they always get the newest version.
+__version__ = "0.6.0"

@@ -63,7 +63,7 @@ Everything runs on your computer. Nothing is uploaded, moved or deleted. The app
 
 - `Pictures/<event>/<event>.photoevent`: the edits, saved as you work. The previous save is beside it as `.bak`.
 - `Pictures/<event>/JPEG/`: exports. An existing file is never replaced; the new one gets `_2`.
-- `~/.local/share/photo-app/looks/`: your looks, one small file each.
+- `~/.local/share/kuvappi/looks/`: your looks, one small file each.
 - RAW files are only opened for reading. If they're on a card, keep the card connected while you edit, or copy them to the computer first.
 
 ## Not in this version
@@ -72,10 +72,10 @@ Matching photos to each other, numbered export (`NIMI_1.jpg`), copying from the 
 
 ## For development
 
-The app was first called Photo App, and its folders and code keep that name so that older installations carry over.
+Versions before 0.6 were called photo-app. `install.sh` and `oldname.py` move what they left behind, and `photoapp/__init__.py` is there only so that installed 0.5 versions find their update. Leave it as it is.
 
-`photoapp/engine.py` develops, `denoise.py` removes noise, `rawio.py` reads files, `project.py` stores events, `picking.py` and `faces.py` choose the best photos, `update.py` gets new versions, `ui/` is the window. Only `ui/` depends on the window. `project.py` keeps fields it doesn't know, so new ones can be added without breaking old events.
+`kuvappi/engine.py` develops, `denoise.py` removes noise, `rawio.py` reads files, `project.py` stores events, `picking.py` and `faces.py` choose the best photos, `update.py` gets new versions, `ui/` is the window. Only `ui/` depends on the window. `project.py` keeps fields it doesn't know, so new ones can be added without breaking old events.
 
-The update button compares `__version__` in `photoapp/__init__.py` on `main` with its own, so raise it in every change that should reach users. `install.sh` builds a version beside the old one in `~/.local/opt/photo-app` and replaces the start script last. The button is hidden when the app runs from source.
+The update button compares `__version__` in `kuvappi/__init__.py` on `main` with its own, so raise it in every change that should reach users. `install.sh` builds a version beside the old one in `~/.local/opt/kuvappi` and replaces the start script last. The button is hidden when the app runs from source.
 
     RAW_DIR=/folder/with/arw python -m pytest tests

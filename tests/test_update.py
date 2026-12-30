@@ -11,11 +11,11 @@ import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from photoapp import update
-from photoapp.project import Project
-from photoapp.ui import window as window_module
-from photoapp.ui.window import Window
-from photoapp.update import NotPublished, Offline, Stopped, UpdateError, Updater
+from kuvappi import update
+from kuvappi.project import Project
+from kuvappi.ui import window as window_module
+from kuvappi.ui.window import Window
+from kuvappi.update import NotPublished, Offline, Stopped, UpdateError, Updater
 
 
 class Site:
@@ -26,8 +26,8 @@ class Site:
 
     def publish(self, version, install="exit 0", inside=None):
         source = self.folder.parent / f"repo-{version}"
-        (source / "photoapp").mkdir(parents=True)
-        (source / "photoapp/__init__.py").write_text(f'__version__ = "{inside or version}"\n')
+        (source / "kuvappi").mkdir(parents=True)
+        (source / "kuvappi/__init__.py").write_text(f'__version__ = "{inside or version}"\n')
         (source / "install.sh").write_text(install)
         with tarfile.open(self.folder / "source", "w:gz") as t:
             t.add(source, source.name)
@@ -73,7 +73,7 @@ def test_why_a_check_fails(github, monkeypatch):
 
 
 def test_install_runs_the_installer_of_that_version(github, tmp_path):
-    github.publish("0.5.0", f'cat "$(dirname "$0")/photoapp/__init__.py" > {tmp_path}/ran')
+    github.publish("0.5.0", f'cat "$(dirname "$0")/kuvappi/__init__.py" > {tmp_path}/ran')
     assert Updater("0.4.0").install() == "0.5.0"
     assert "0.5.0" in (tmp_path / "ran").read_text()
 
