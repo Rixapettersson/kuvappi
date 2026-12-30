@@ -28,7 +28,7 @@ class Presets:
             try:
                 d = json.loads(f.read_text("utf-8"))
                 self.own[str(d["name"])] = f, edit.clean(d["look"], edit.LOOK_DEFAULTS)
-            except (OSError, ValueError, KeyError, TypeError):
+            except (OSError, ValueError, KeyError, TypeError, RecursionError):
                 continue  # a damaged file only hides that one look
 
     def names(self) -> list[str]:

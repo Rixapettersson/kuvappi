@@ -1,6 +1,7 @@
 """Updates from the app's own GitHub repository.
 
-The repository is public, so no account or sign-in is needed.
+The repository is public, so no account or sign-in is needed. Only a version signed by the app's owner is accepted
+(see release.py), and it is fetched by its commit, so what is on the main branch meanwhile doesn't matter.
 install.sh builds the new version beside the old one and switches at the very
 end, so an update that fails or is interrupted changes nothing.
 """
@@ -20,11 +21,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import __version__
+from . import __version__, release
 
 REPO = "Rixapettersson/kuvappi"
-VERSION_URL = f"https://raw.githubusercontent.com/{REPO}/main/kuvappi/__init__.py"
-SOURCE_URL = f"https://codeload.github.com/{REPO}/tar.gz/refs/heads/main"
+RELEASE_URL = f"https://raw.githubusercontent.com/{REPO}/main/{release.FILE}"
+SOURCE_URL = f"https://codeload.github.com/{REPO}/tar.gz/{{commit}}"
+LIMIT = 200 << 20  # bytes; far more than a version of the app needs
 HOME = Path.home() / ".local/opt/kuvappi"  # the same place as in install.sh
 LAUNCHER = HOME / "kuvappi"
 
@@ -57,7 +59,7 @@ def number(version: str) -> tuple[int, ...]:
 def read_version(text: str) -> str:
     m = re.search(r'^__version__ = "(\d+(?:\.\d+)*)"', text, re.M)
     if not m:
-        raise UpdateError("The version on GitHub can't be read.")
+        raise UpdateError("The version can't be read.")
     return m[1]
 
 
@@ -104,10 +106,13 @@ class Updater:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "kuvappi"}),
                                         timeout=30) as r:
-                out = file or io.BytesIO()
+                out, size = file or io.BytesIO(), 0
                 while block := r.read(1 << 16):
                     if self._stopped:
                         raise Stopped("Stopped.")
+                    size += len(block)
+                    if size > LIMIT:
+                        raise UpdateError("The download is too big to be Kuvappi.")
                     out.write(block)
                 return b"" if file else out.getvalue()
         except urllib.error.HTTPError as e:
@@ -119,24 +124,34 @@ class Updater:
 
     def check(self) -> str | None:
         """The version on GitHub if it's newer than this one."""
-        version = read_version(self._get(VERSION_URL).decode(errors="replace"))
+        version = self._release().version
         return version if number(version) > number(self.current) else None
+
+    def _release(self) -> release.Release:
+        try:
+            return release.read(self._get(RELEASE_URL))
+        except release.BadRelease as e:
+            raise UpdateError("The update on GitHub isn't signed by Kuvappi's owner, so it wasn't used.", str(e)) from e
 
     def install(self) -> str:
         """Install the newest version and return its number."""
+        wanted = self._release()
+        if number(wanted.version) <= number(self.current):
+            raise UpdateError("The version on GitHub isn't newer than this one.", wanted.version)
         with tempfile.TemporaryDirectory(prefix="kuvappi-update-") as tmp:
             archive, folder = Path(tmp, "source.tar.gz"), Path(tmp, "source")
             with open(archive, "wb") as f:
-                self._get(SOURCE_URL, f)
+                self._get(SOURCE_URL.format(commit=wanted.commit), f)
             try:
                 with tarfile.open(archive) as t:
                     t.extractall(folder, filter="data")
                 source, = folder.iterdir()
-                found = read_version((source / "kuvappi/__init__.py").read_text("utf-8"))
+                same = release.digest(source) == wanted.files
+                found = read_version((source / "kuvappi/__init__.py").read_text("utf-8")) if same else ""
             except (OSError, EOFError, ValueError, tarfile.TarError) as e:
                 raise UpdateError("The download was damaged.", str(e)) from e
-            if number(found) <= number(self.current):
-                raise UpdateError("The download isn't newer than this version.", found)
+            if found != wanted.version:
+                raise UpdateError("The download isn't the version that was signed, so it wasn't installed.", found)
             # The version that is running stays on the disk until the next update.
             keep = f"{Path(__file__).resolve().parent.parent.name} {Path(sys.prefix).name}"
             code, out = self._run(["bash", str(source / "install.sh")], {"KUVAPPI_KEEP": keep})

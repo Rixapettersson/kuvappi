@@ -9,6 +9,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QWidget
 
 from ..update import NotPublished, Offline, Stopped, UpdateError, Updater
+from .dialogs import only_plain
 
 SIX_HOURS = 6 * 3600 * 1000
 
@@ -119,6 +120,7 @@ class Updates(QObject):
                                      "You can try again.")
                 if details := getattr(result, "details", ""):
                     m.setDetailedText(details)
+                only_plain(m)
                 m.open()
             else:
                 self.new = result

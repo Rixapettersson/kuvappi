@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QRadioButton, QVBoxLayout, QWidget)
+                               QLineEdit, QMessageBox, QPushButton, QRadioButton, QVBoxLayout, QWidget)
 
 from .. import picking
 from ..export import ExportError, check_folder
@@ -19,6 +20,32 @@ def pictures_dir() -> Path:
 
 def count(n: int, word: str = "photo") -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+# Names of events, photos and looks can come from someone else's files. Qt would show formatting and pictures in them.
+def plain(text: str) -> str:
+    """`text` for a tooltip, which has no setting for this."""
+    return f"<p style='white-space:pre'>{html.escape(text)}</p>"
+
+
+def only_plain(box: QMessageBox) -> None:
+    for l in box.findChildren(QLabel):
+        l.setTextFormat(Qt.TextFormat.PlainText)
+
+
+def _box(parent, icon, text, buttons):
+    m = QMessageBox(icon, "Kuvappi", text, buttons, parent)
+    only_plain(m)
+    return m.exec()
+
+
+def tell(parent, text: str) -> None:
+    _box(parent, QMessageBox.Icon.Warning, text, QMessageBox.StandardButton.Ok)
+
+
+def ask(parent, text: str) -> bool:
+    b = QMessageBox.StandardButton
+    return _box(parent, QMessageBox.Icon.Question, text, b.Yes | b.No) == b.Yes
 
 
 class FolderRow(QWidget):
@@ -57,6 +84,8 @@ class NewEvent(QDialog):
         self.found = QLabel()
         self.where = QLabel()
         self.problem = QLabel()
+        for l in (self.where, self.problem):
+            l.setTextFormat(Qt.TextFormat.PlainText)
         for l in (self.found, self.where):
             l.setObjectName("quiet")
             l.setWordWrap(True)
@@ -180,6 +209,7 @@ class ExportDialog(QDialog):
         note.setWordWrap(True)
         v.addWidget(note)
         self.problem = QLabel()
+        self.problem.setTextFormat(Qt.TextFormat.PlainText)
         self.problem.setStyleSheet("color:#ff9a8a")
         self.problem.setWordWrap(True)
         v.addWidget(self.problem)

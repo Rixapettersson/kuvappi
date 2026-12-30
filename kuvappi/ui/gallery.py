@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractItemView, QCheckBox, QListView, QStyle, QStyledItemDelegate
 
 from ..picking import FLAGS
+from .dialogs import plain
 
 PICTURE = Qt.ItemDataRole.UserRole + 1
 EDITED = Qt.ItemDataRole.UserRole + 2
@@ -133,7 +134,7 @@ class Photos(QAbstractListModel):
             p = self.project.pick(key)
             notes = [f"Situation {p['situation']}, view {p['view']}"] if p.get("situation") else []
             notes += [FLAGS[f] for f in p.get("flags", []) if f in FLAGS]
-            return "\n".join([key, *notes])
+            return plain("\n".join([key, *notes]))
         if role == PICK:
             return self._pick(index.row())
         if role == EDITED:

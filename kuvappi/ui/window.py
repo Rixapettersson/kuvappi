@@ -15,7 +15,7 @@ from .. import engine, picking
 from ..presets import Presets
 from ..project import SUFFIX, Project, ProjectError
 from ..update import LAUNCHER
-from .dialogs import ExportDialog, NewEvent, PickDialog, count, pictures_dir
+from .dialogs import ExportDialog, NewEvent, PickDialog, ask, count, only_plain, pictures_dir, plain, tell
 from .gallery import Photos, SelectAll, make_view
 from .panels import Adjustments, Looks
 from .updates import Updates
@@ -195,6 +195,7 @@ class Window(QMainWindow):
         self.pages.addWidget(work)
         # status
         self.note = QLabel()
+        self.note.setTextFormat(Qt.TextFormat.PlainText)
         self.bar = QProgressBar()
         self.bar.setFixedWidth(220)
         self.bar.setTextVisible(False)
@@ -349,7 +350,7 @@ class Window(QMainWindow):
         for p in self._recent_paths():
             if Path(p).exists():
                 i = QListWidgetItem(Path(p).stem)
-                i.setToolTip(p)
+                i.setToolTip(plain(p))
                 i.setData(Qt.ItemDataRole.UserRole, p)
                 self.recent.addItem(i)
         some = self.recent.count() > 0
@@ -362,7 +363,7 @@ class Window(QMainWindow):
             try:
                 p = Project.create(self.events_dir, d.name.text().strip(), d.folder.path())
             except (ProjectError, OSError) as e:
-                QMessageBox.warning(self, APP, f"The event couldn't be created.\n\n{e}")
+                tell(self, f"The event couldn't be created.\n\n{e}")
                 return
             self._use(p)
 
@@ -375,7 +376,7 @@ class Window(QMainWindow):
         try:
             p = Project.load(path)
         except ProjectError as e:
-            QMessageBox.warning(self, APP, str(e))
+            tell(self, str(e))
             return
         self._use(p)
 
@@ -383,20 +384,19 @@ class Window(QMainWindow):
         lock = QLockFile(str(project.path) + ".lock")
         lock.setStaleLockTime(0)
         if not lock.tryLock(100) and lock.error() == QLockFile.LockError.LockFailedError:
-            QMessageBox.warning(self, APP, "This event is already open in another window.")
+            tell(self, "This event is already open in another window.")
             return
         if not project.files:
-            b = QMessageBox.question(
-                self, APP, f"The photos of “{project.name}” aren't in\n{project.source}\n\nIf they're on a card or a "
-                "disk, connect it and open the event again. If they have moved, you can show where they are now.\n\n"
-                "Choose the folder now?")
-            d = b == QMessageBox.StandardButton.Yes and QFileDialog.getExistingDirectory(
+            show = ask(self, f"The photos of “{project.name}” aren't in\n{project.source}\n\nIf they're on a card "
+                       "or a disk, connect it and open the event again. If they have moved, you can show where they are "
+                       "now.\n\nChoose the folder now?")
+            d = show and QFileDialog.getExistingDirectory(
                 self, "Where are the photos now?", str(Path.home()))
             try:
                 if d:
                     project.relocate(d)
             except ProjectError as e:
-                QMessageBox.warning(self, APP, str(e))
+                tell(self, str(e))
             if not project.files:
                 lock.unlock()
                 return
@@ -427,13 +427,12 @@ class Window(QMainWindow):
         if self.project is None:
             return True
         if self.exporter:
-            QMessageBox.information(self, APP, "Photos are still being exported. Wait for it, or cancel it first.")
+            tell(self, "Photos are still being exported. Wait for it, or cancel it first.")
             return False
         self._drop_picker()
         self.commit()
         if not self.save():
-            if QMessageBox.question(self, APP, "The latest edits couldn't be saved. Close anyway and lose them?") \
-                    != QMessageBox.StandardButton.Yes:
+            if not ask(self, "The latest edits couldn't be saved. Close anyway and lose them?"):
                 return False
         self.panel.crop.setChecked(False)
         self.key = None
@@ -629,7 +628,7 @@ class Window(QMainWindow):
         unread = [m for m in measured.values() if m.error]
         if len(unread) == len(measured):
             self.say("", 0)
-            QMessageBox.warning(self, APP, f"None of the photos could be read, so nothing was picked.\n\n{unread[0].error}")
+            tell(self, f"None of the photos could be read, so nothing was picked.\n\n{unread[0].error}")
             return
         new = picking.pick(measured, self.pick_how)
         for k, v in new.items():
@@ -829,25 +828,23 @@ class Window(QMainWindow):
         name = name.strip()
         if not ok:
             return
-        if name in self.presets.own and QMessageBox.question(
-                self, APP, f"Replace your look “{name}”? Photos that already use it don't change.") \
-                != QMessageBox.StandardButton.Yes:
+        if name in self.presets.own and not ask(
+                self, f"Replace your look “{name}”? Photos that already use it don't change."):
             return
         try:
             self.presets.save(name, self.edit)
         except (ValueError, OSError) as e:
-            QMessageBox.warning(self, APP, f"The look wasn't saved. {e}")
+            tell(self, f"The look wasn't saved. {e}")
             return
         self._fill_looks()
         self._mark_look()
         self.say(f"Saved “{name}”")
 
     def delete_look(self, name):
-        if QMessageBox.question(self, APP, f"Move your look “{name}” to the recycle bin? Photos that use it keep "
-                                "their settings.") != QMessageBox.StandardButton.Yes:
+        if not ask(self, f"Move your look “{name}” to the recycle bin? Photos that use it keep their settings."):
             return
         if not QFile.moveToTrash(str(self.presets.own[name][0])):
-            QMessageBox.warning(self, APP, "It couldn't be moved to the recycle bin, so nothing was deleted.")
+            tell(self, "It couldn't be moved to the recycle bin, so nothing was deleted.")
         self.presets.reload()
         self._fill_looks()
         self._mark_look()
@@ -955,6 +952,7 @@ class Window(QMainWindow):
             m.setIcon(QMessageBox.Icon.Warning)
             m.setInformativeText(f"{count(len(problems))} failed:\n" +
                                  "\n".join(f"{n}: {e}" for n, e in problems[:8]))
+        only_plain(m)
         show = m.addButton("Open folder", QMessageBox.ButtonRole.ActionRole)
         m.addButton(QMessageBox.StandardButton.Ok)
         m.finished.connect(lambda _: m.clickedButton() is show and
@@ -975,16 +973,16 @@ class Window(QMainWindow):
 
     def closeEvent(self, e):
         if self.exporter:
-            if QMessageBox.question(self, APP, "Photos are still being exported. Stop after the current one and close?") \
-                    == QMessageBox.StandardButton.Yes and self.exporter:
+            if ask(self, "Photos are still being exported. Stop after the current one and close?") \
+                    and self.exporter:
                 self.closing_after_export = True
                 self._cancel_export()
             if self.exporter:
                 e.ignore()
                 return
-        if self.updates and self.updates.installing and QMessageBox.question(
-                self, APP, "An update is being installed. Close anyway? You keep the version you have, and can update "
-                "later.") != QMessageBox.StandardButton.Yes:
+        if self.updates and self.updates.installing and not ask(
+                self, "An update is being installed. Close anyway? You keep the version you have, and can update "
+                "later."):
             e.ignore()
             return
         if not self.close_event():
@@ -999,7 +997,7 @@ class Window(QMainWindow):
         if self.restart is not None:
             self.settings.sync()
             if not QProcess.startDetached(str(LAUNCHER), self.restart)[0]:
-                QMessageBox.information(self, APP, "The new version is installed. Open it from the application menu.")
+                tell(self, "The new version is installed. Open it from the application menu.")
         e.accept()
 
 
