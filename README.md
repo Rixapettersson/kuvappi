@@ -102,3 +102,13 @@ The key is made once with `python3 tools/sign.py --new-key`, and its public part
 `install.sh` builds a version beside the old one in `~/.local/opt/kuvappi` and replaces the start script last. The button is hidden when the app runs from source.
 
     RAW_DIR=/folder/with/arw python -m pytest tests
+
+## Licence
+
+Copyright (C) 2026 Rixapettersson
+
+Kuvappi is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE) for the full text.
+
+The libraries and face models it uses have their own licences, listed in [THIRD_PARTY.md](THIRD_PARTY.md). The photos you edit with Kuvappi stay yours; the licence doesn't affect them.
+
+`SPDX-License-Identifier: GPL-3.0-or-later`
